@@ -41,8 +41,8 @@
                 </span>
             </div>
             <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Live Klasemen
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                Live Database
             </span>
         </nav>
     </header>
@@ -60,21 +60,48 @@
 
         <!-- Container Klasemen -->
         <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-            <div id="publicLeaderboard" class="divide-y divide-slate-100"></div>
+            <div id="publicLeaderboard" class="divide-y divide-slate-100">
+                <!-- Loading State -->
+                <div class="p-12 text-center text-slate-400 text-sm">
+                    Memuat data dari database...
+                </div>
+            </div>
         </div>
     </main>
 
     <!-- Footer -->
     <footer class="border-t border-slate-200 bg-white py-6 px-4 text-center">
-        <p class="text-xs text-slate-400">Diperbarui otomatis melalui Panel Coach</p>
+        <p class="text-xs text-slate-400">Terhubung langsung dengan Cloud Database</p>
     </footer>
 
-    <script>
-        // Fungsi render yang siap menerima array data pemain dari database nantinya
-        function renderLeaderboard(players = []) {
-            const container = document.getElementById("publicLeaderboard");
+    <!-- Firebase SDK & Realtime Listener -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+        import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-            if (!players || players.length === 0) {
+        const firebaseConfig = {
+            apiKey: "AIzaSyDB3nrVTnIBkkB_u1IZpzrq3L1Gxo50oHo",
+            authDomain: "bultang-a69df.firebaseapp.com",
+            projectId: "bultang-a69df",
+            storageBucket: "bultang-a69df.firebasestorage.app",
+            messagingSenderId: "133715457324",
+            appId: "1:133715457324:web:1cfb48dc3c28a07e11e889",
+            measurementId: "G-M616TW5NF3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const container = document.getElementById("publicLeaderboard");
+
+        // Ambil data secara real-time dari collection "players" di Firestore
+        onSnapshot(collection(db, "players"), (snapshot) => {
+            let players = [];
+            snapshot.forEach((doc) => {
+                players.push({ id: doc.id, ...doc.data() });
+            });
+
+            if (players.length === 0) {
                 container.innerHTML = `
                     <div class="p-12 text-center">
                         <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
@@ -89,10 +116,10 @@
                 return;
             }
 
-            // Urutkan otomatis dari poin tertinggi
-            const sortedPlayers = [...players].sort((a, b) => (b.points || 0) - (a.points || 0));
+            // Urutkan otomatis dari poin tertinggi ke terendah
+            players.sort((a, b) => (b.points || 0) - (a.points || 0));
 
-            container.innerHTML = sortedPlayers.map((player, index) => {
+            container.innerHTML = players.map((player, index) => {
                 const rank = index + 1;
                 const initial = player.name ? player.name.trim().charAt(0).toUpperCase() : "?";
                 
@@ -128,10 +155,10 @@
                     </div>
                 `;
             }).join('');
-        }
-
-        // Default render kosong sebelum database dihubungkan
-        renderLeaderboard([]);
+        }, (error) => {
+            console.error("Error fetching Firestore data: ", error);
+            container.innerHTML = `<div class="p-8 text-center text-red-500 text-xs">Gagal memuat data dari database. Periksa koneksi atau rules Firestore.</div>`;
+        });
     </script>
 </body>
 </html>
